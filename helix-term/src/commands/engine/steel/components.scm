@@ -396,6 +396,40 @@
 (define (render-native-component component area buffer)
   (helix.components.render-native-component component area buffer *helix.cx*))
 
+(provide draw-image!)
+;;@doc
+;; Draw the image file at `path` into `area` of `buffer`, from a component's
+;; render function, with the terminal's kitty graphics protocol.
+;;
+;; The image is fitted into `area`, centred, and never enlarged past its
+;; natural size unless `#:upscale` is true. With a positive `#:pan`, it is
+;; fitted to the width of `area` instead and drawn from that many rows down, so
+;; an image taller than `area` can be scrolled.
+;;
+;; A PNG is read in place; other formats are converted to PNG once per
+;; modification time, synchronously, so prefer PNGs. Write a changed image to
+;; another file and rename it over `path`, so that a render never reads it
+;; half-written; it is redrawn from its new modification time.
+;;
+;; Returns the largest `#:pan` that still shows part of the image, 0 when it
+;; fits whole, or #f when nothing was drawn: the terminal cannot draw images
+;; (see `image-rendering?`) or `path` is not a readable image.
+;;
+;; ```scheme
+;; (draw-image! buffer area "/path/to/diagram.png" #:pan 0 #:upscale #f)
+;; ```
+(define (draw-image! buffer area path #:pan [pan 0] #:upscale [upscale #f])
+  (helix.components.draw-image! (helix.components.image-spec path pan upscale)
+                                area
+                                buffer
+                                *helix.cx*))
+
+(provide image-rendering?)
+;;@doc
+;; Whether the terminal draws images, so that `draw-image!` can succeed.
+(define (image-rendering?)
+  (helix.components.image-rendering? *helix.cx*))
+
 (provide markdown-component)
 ;;@doc
 ;; Render a native component

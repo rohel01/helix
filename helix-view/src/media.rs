@@ -724,6 +724,17 @@ fn try_tool(cmd: &str, args: &[&std::ffi::OsStr], output: &Path) -> Option<Resul
     }
 }
 
+/// The raster of the image file at `path` as it is on disk now.
+///
+/// A PNG is used in place, only its header is read; any other format is
+/// converted to a PNG in the media cache, synchronously, once per modification
+/// time. The raster's id changes with the file's modification time, so a file
+/// rewritten in place is transmitted again when next drawn.
+pub fn image_raster(path: &Path) -> Result<Raster> {
+    let mtime = std::fs::metadata(path)?.modified()?;
+    image_to_png(path, mtime)
+}
+
 fn image_to_png(source: &Path, mtime: SystemTime) -> Result<Raster> {
     let is_png = source
         .extension()

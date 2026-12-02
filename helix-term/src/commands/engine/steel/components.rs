@@ -232,6 +232,15 @@ fn push_status_elem(
     cfg.store_config(app_config);
     Ok(())
 }
+/// An image file to draw with `draw-image!`, and how.
+struct ImageSpec {
+    path: String,
+    pan: u16,
+    upscale: bool,
+}
+
+impl Custom for ImageSpec {}
+
 pub fn helix_component_module(generate_sources: bool) -> (BuiltInModule, String) {
     let mut module = BuiltInModule::new("helix/components");
 
@@ -328,6 +337,38 @@ pub fn helix_component_module(generate_sources: bool) -> (BuiltInModule, String)
                 }
             },
         )
+        .register_fn("image-spec", |path: String, pan: u16, upscale: bool| {
+            ImageSpec { path, pan, upscale }
+        })
+        .register_fn(
+            "draw-image!",
+            |image: &mut ImageSpec,
+             area: helix_view::graphics::Rect,
+             frame: &mut Buffer,
+             ctx: &mut Context|
+             -> Option<u16> {
+                let raster =
+                    match helix_view::media::image_raster(std::path::Path::new(&image.path)) {
+                        Ok(raster) => raster,
+                        Err(err) => {
+                            log::debug!("draw-image! {}: {err}", image.path);
+                            return None;
+                        }
+                    };
+                ui::media::draw_raster_panned(
+                    frame,
+                    &mut ctx.editor.graphics,
+                    area,
+                    &raster,
+                    image.upscale,
+                    image.pan,
+                )
+                .map(|placement| placement.max_pan)
+            },
+        )
+        .register_fn("image-rendering?", |ctx: &mut Context| {
+            ctx.editor.graphics.mode != helix_view::media::GraphicsMode::None
+        })
         .register_fn(
             "native-component-required-size",
             |this: &mut WrappedDynComponent, viewport: (u16, u16)| -> Option<(u16, u16)> {
